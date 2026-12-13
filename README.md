@@ -51,6 +51,19 @@ The sample rate is estimated from the first and last timestamps. RMS is computed
 
 For N input samples and M FFT points (next power of two), analysis uses O(N + M log M) time and O(N + M) memory. Dense charts retain per-pixel minimum and maximum values for display; calculations always use the complete signal. Device pixel ratio is capped at 3 and resize redraws are coalesced. These are design bounds, not measured latency claims.
 
+## Independent numerical validation
+
+The test-only NumPy reference implementation compares every frequency bin, single-sided amplitude, dominant frequency and summary metric. Seven deterministic cases cover harmonics, zero padding, Nyquist, DC, seeded noise, and two real ECG excerpts (including 65,536 samples). The real recording is the publicly documented [MIT-BIH Arrhythmia Database record 208, MLII lead](https://docs.scipy.org/doc/scipy/reference/generated/scipy.datasets.electrocardiogram.html), sampled at 360 Hz. SciPy's dataset registry verifies its checksum. This project does not interpret ECGs clinically.
+
+Run the independent check with Python 3.12 and Node.js 22:
+
+```sh
+python -m pip install numpy==2.4.1 scipy==1.17.0 pooch==1.8.2
+python tests/reference_test.py
+```
+
+This optional validation downloads public test data during CI; the production app remains offline-capable once loaded, without third-party runtime dependencies. The test prints measured elapsed time for CSV parsing, Node startup, analysis and serialization together; this is not browser latency or a performance guarantee.
+
 ## Architecture
 
 ```text
@@ -74,7 +87,7 @@ CSV or demo signal -> input validation -> signal metrics + FFT
 Files are processed locally, not uploaded. No runtime package dependencies, network requests, credentials or database are needed. The interface displays untrusted strings as text, limits files to 5 MB and samples to 65,536, and rejects invalid numerical inputs. The CSP blocks external resources and outbound connections. This is a small educational tool, not a calibrated measurement instrument or a full security audit.
 
 ## Hosting
-Static hosting such as GitHub Pages is sufficient. After pushing to a repository, enable Pages from the main branch root in repository settings. GitHub Actions runs numerical and Chromium smoke tests on pushes and pull requests. The intended public demo URL is https://emirhankaya-afk.github.io/signalscope-lab/ once Pages is enabled; verify it before relying on it.
+Static hosting such as GitHub Pages is sufficient. After pushing to a repository, enable Pages from the main branch root in repository settings. GitHub Actions runs numerical and Chromium smoke tests on pushes and pull requests. [Public demo (requires GitHub Pages activation)](https://emirhankaya-afk.github.io/signalscope-lab/).
 
 ## License
 MIT. See [LICENSE](LICENSE).
