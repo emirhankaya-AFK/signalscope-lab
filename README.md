@@ -4,6 +4,18 @@
 
 A dependency-free, browser-based signal analysis tool for engineering education and exploratory measurements. Runs locally; CSV data stays in the browser.
 
+## Engineering portfolio
+
+SignalScope Lab is a small, auditable measurement-analysis application, not a general-purpose audio editor. It demonstrates numerical programming, digital signal processing, input validation, browser graphics, accessible interaction, test automation and reproducible independent numerical validation in a single end-to-end workflow.
+
+| Related tool | Documented purpose | SignalScope Lab's focus |
+| --- | --- | --- |
+| [Audacity Plot Spectrum](https://manual.audacityteam.org/man/plot_spectrum.html) | Frequency analysis of selected audio, with adjustable FFT settings and text export | Direct time/value CSV measurements, engineering statistics, waveform and linear-amplitude spectrum, JSON summary |
+| [Falstad DFT applet](https://www.falstad.com/fft/directions.html) | Interactive demonstration of the discrete Fourier transform | Analysis of imported measurements with sampling validation and reproducible numerical tests |
+| [fft.js](https://github.com/indutny/fft.js/) | JavaScript FFT library | Complete local-first measurement workflow, rather than a library API |
+
+These are complementary tools, not an exhaustive market comparison. No claim of a novel FFT algorithm, superior speed, or exclusive features is made. The differentiator is the combination of a dependency-free application, transparent DSP implementation, independent reference checks and measured-data validation.
+
 ## Features
 - CSV import (time in seconds, value; comma or semicolon separator)
 - Time-domain waveform, RMS, mean, minimum, maximum and peak-to-peak amplitude
@@ -55,6 +67,24 @@ For N input samples and M FFT points (next power of two), analysis uses O(N + M 
 
 The test-only NumPy reference implementation compares every frequency bin, single-sided amplitude, dominant frequency and summary metric. Seven deterministic cases cover harmonics, zero padding, Nyquist, DC, seeded noise, and two real ECG excerpts (including 65,536 samples). The real recording is the publicly documented [MIT-BIH Arrhythmia Database record 208, MLII lead](https://docs.scipy.org/doc/scipy/reference/generated/scipy.datasets.electrocardiogram.html), sampled at 360 Hz. SciPy's dataset registry verifies its checksum. This project does not interpret ECGs clinically.
 
+### Recorded validation evidence
+
+[GitHub Actions run 49149218754](https://github.com/emirhankaya-AFK/signalscope-lab/actions/runs/49149218754), commit `334fbebca33d4cf27adaa0509597ea5f9677d581`: 19 numerical tests, 9 Chromium tests, and 7 independent NumPy comparisons passed.
+
+| Reference case | Samples | Sample rate (Hz) | Maximum absolute spectrum error |
+| --- | ---: | ---: | ---: |
+| Mixed harmonic | 1,024 | 1,024 | 8.882e-16 |
+| Non-power-of-two | 1,001 | 1,024 | 2.220e-16 |
+| Nyquist | 1,024 | 1,024 | 8.882e-16 |
+| Constant | 512 | 512 | 0 |
+| Seeded noise | 2,048 | 2,048 | 9.714e-17 |
+| Measured ECG | 3,601 | 360 | 6.106e-16 |
+| Measured ECG (maximum input) | 65,536 | 360 | 3.331e-15 |
+
+The maximum-size measured-data case took 157.3 ms for CSV transfer, Node startup, analysis and serialization combined on that CI runner. These are historical results from one execution, not universal accuracy or speed guarantees.
+
+The browser suite also measures the time from an actual CSV input change event until two animation frames after successful analysis and chart updates, using the browser's monotonic clock. It reports three repetitions and their median at desktop and mobile viewport sizes; emulated viewport sizes are not physical mobile-device benchmarks. See the latest CI log for the measurements.
+
 Run the independent check with Python 3.12 and Node.js 22:
 
 ```sh
@@ -81,6 +111,8 @@ CSV or demo signal -> input validation -> signal metrics + FFT
 1. Load the built-in signal and identify its 50 Hz fundamental and 150 Hz harmonic.
 2. Import uniformly sampled voltage or vibration measurements from a CSV to estimate RMS and dominant frequency.
 3. Export measurement metrics as JSON for a lab report or comparison with another measurement.
+
+For an oscilloscope or sensor export, convert the time column to seconds, retain the original measurement unit in the value column, and check the timestamp spacing. A vibration measurement can reveal a dominant periodic component; voltage data can support RMS and ripple comparisons. The tool cannot identify a fault or its cause from a spectral peak alone. For real-data reproduction, the ECG excerpts in the reference suite are a non-clinical validation of the numerical pipeline.
 
 ## Security and limitations
 

@@ -2,6 +2,7 @@
 import json
 import math
 import os
+from statistics import median
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -103,6 +104,41 @@ class BrowserTests(unittest.TestCase):
         self.page.keyboard.press('Enter')
         expect(self.metric('Dominant frequency')).to_have_text('50 Hz')
         expect(self.page.locator('#demo')).to_be_focused()
+
+    def test_browser_import_performance(self):
+        content = 'time,value\n' + '\n'.join(f'{i/1024},{math.sin(2*math.pi*50*i/1024)}' for i in range(65536))
+        for width, height in ((1280, 900), (375, 812)):
+            self.page.set_viewport_size({'width': width, 'height': height})
+            times = []
+            for _ in range(3):
+                self.page.locator('#demo').click()
+                self.page.evaluate("""() => {
+                    window.importTiming = new Promise(resolve => {
+                        const input = document.getElementById('file');
+                        input.addEventListener('change', () => {
+                            const start = performance.now();
+                            const status = document.getElementById('status');
+                            const observer = new MutationObserver(() => {
+                                if (status.textContent !== 'Signal analyzed successfully.') return;
+                                observer.disconnect();
+                                requestAnimationFrame(() => requestAnimationFrame(
+                                    () => resolve(performance.now() - start)
+                                ));
+                            });
+                            observer.observe(status, {childList: true, characterData: true, subtree: true});
+                        }, {once: true, capture: true});
+                    });
+                }""")
+                self.upload(content)
+                expect(self.metric('Samples')).to_have_text('65536')
+                expect(self.metric('Dominant frequency')).to_have_text('50 Hz')
+                expect(self.page.locator('#export')).to_be_enabled()
+                elapsed = self.page.evaluate('() => window.importTiming')
+                self.assertTrue(math.isfinite(elapsed) and elapsed >= 0)
+                times.append(elapsed)
+            print(f'BROWSER PERFORMANCE: {width}x{height}, 65536 samples, '
+                  f'runs_ms={[round(t, 1) for t in times]}, median_ms={median(times):.1f}, '
+                  f'Chromium {self.browser.version}', flush=True)
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
