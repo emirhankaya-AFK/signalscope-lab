@@ -1,5 +1,7 @@
 # SignalScope Lab
 
+[![Tests](https://github.com/emirhankaya-AFK/signalscope-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/emirhankaya-AFK/signalscope-lab/actions/workflows/ci.yml)
+
 A dependency-free, browser-based signal analysis tool for engineering education and exploratory measurements. Runs locally; CSV data stays in the browser.
 
 ## Features
@@ -27,7 +29,7 @@ python -m playwright install chromium
 python tests/browser_test.py
 ```
 
-The tests cover demo data, CSV import, invalid-input recovery, JSON downloads, canvas rendering and mobile viewport layout. Set `SIGNALSCOPE_URL` to test a deployed instance instead of the local server. Playwright is a test-only dependency.
+The tests cover demo data, CSV import, invalid-input recovery, JSON downloads, canvas rendering, mobile layout down to 320 px, maximum-size input, keyboard controls and absence of external requests. Set `SIGNALSCOPE_URL` to test a deployed instance instead of the local server. Playwright is a test-only dependency.
 
 ## CSV format
 ```csv
@@ -35,8 +37,19 @@ time,value
 0,0
 0.001,0.3
 0.002,0.6
+0.003,0.9
+0.004,0.6
+0.005,0.3
+0.006,0
+0.007,-0.3
 ```
 Provide 8–65,536 samples with timestamps increasing and sample intervals within 1% of the mean interval. Files are limited to 5 MB. Frequency estimates are FFT-bin estimates, not calibrated measurements; zero padding does not improve intrinsic frequency resolution. The spectrum is single-sided and window-amplitude corrected. Do not use this educational tool for safety-critical instrumentation.
+
+## Numerical method and performance
+
+The sample rate is estimated from the first and last timestamps. RMS is computed using scaled squares to reduce underflow and overflow; the mean uses compensated summation. The spectrum subtracts the mean, applies a Hann window, pads to the next power of two, and uses an iterative radix-2 FFT. Single-sided amplitudes divide by the window sum, with the DC and Nyquist bins not doubled. The dominant frequency is the strongest non-DC bin, not necessarily the fundamental. Uniform sampling is required; aliasing above the Nyquist frequency cannot be recovered.
+
+For N input samples and M FFT points (next power of two), analysis uses O(N + M log M) time and O(N + M) memory. Dense charts retain per-pixel minimum and maximum values for display; calculations always use the complete signal. Device pixel ratio is capped at 3 and resize redraws are coalesced. These are design bounds, not measured latency claims.
 
 ## Architecture
 
@@ -61,7 +74,7 @@ CSV or demo signal -> input validation -> signal metrics + FFT
 Files are processed locally, not uploaded. No runtime package dependencies, network requests, credentials or database are needed. The interface displays untrusted strings as text, limits files to 5 MB and samples to 65,536, and rejects invalid numerical inputs. The CSP blocks external resources and outbound connections. This is a small educational tool, not a calibrated measurement instrument or a full security audit.
 
 ## Hosting
-Static hosting such as GitHub Pages is sufficient. After pushing to a repository, enable Pages from the main branch root in repository settings. GitHub Actions runs numerical and Chromium smoke tests on pushes and pull requests. No deployment has been performed as part of this source bundle.
+Static hosting such as GitHub Pages is sufficient. After pushing to a repository, enable Pages from the main branch root in repository settings. GitHub Actions runs numerical and Chromium smoke tests on pushes and pull requests. The intended public demo URL is https://emirhankaya-afk.github.io/signalscope-lab/ once Pages is enabled; verify it before relying on it.
 
 ## License
 MIT. See [LICENSE](LICENSE).

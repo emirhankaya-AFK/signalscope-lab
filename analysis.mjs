@@ -18,14 +18,26 @@ export function analyze(rows) {
   if(!(dt>0&&Number.isFinite(dt))) throw Error('Timestamps must increase.');
   for(let i=1;i<n;i++) if(Math.abs((rows[i][0]-rows[i-1][0])/dt-1)>.01) throw Error('Sampling must be uniform within 1%.');
   const vals=rows.map(r=>r[1]);
-  const mean=vals.reduce((a,b)=>a+b,0)/n;
-  const rms=Math.hypot(...vals)/Math.sqrt(n);
-  const min=Math.min(...vals),max=Math.max(...vals);
-  if(!Number.isFinite(mean)||!Number.isFinite(rms)||!Number.isFinite(max-min)) throw Error('Signal magnitude is too large.');
+  let min=Infinity,max=-Infinity;
+  for(const v of vals){min=Math.min(min,v);max=Math.max(max,v);}
+  const scale=Math.max(Math.abs(min),Math.abs(max));
+  // Leave headroom for intermediate FFT sums and differences.
+  if(scale>Number.MAX_VALUE/(4*n)||!Number.isFinite(max-min)) throw Error('Signal magnitude is too large.');
+  let sum=0, correction=0, squares=0;
+  if(scale!==0) for(const v of vals){
+    const normalized=v/scale;
+    const term=normalized-correction;
+    const next=sum+term;
+    correction=(next-sum)-term;
+    sum=next;
+    squares+=normalized*normalized;
+  }
+  const mean=min===max?min:(sum/n)*scale;
+  const rms=scale*Math.sqrt(squares/n);
   let size=1; while(size<n) size*=2;
   const re=new Float64Array(size), im=new Float64Array(size);
-  let wsum=0;
-  for(let i=0;i<n;i++){const w=.5-.5*Math.cos(2*Math.PI*i/(n-1));re[i]=(vals[i]-mean)*w;wsum+=w;}
+  let wsum=0,centeredPeak=0;
+  for(let i=0;i<n;i++){const w=.5-.5*Math.cos(2*Math.PI*i/(n-1));const centered=vals[i]-mean;centeredPeak=Math.max(centeredPeak,Math.abs(centered));re[i]=centered*w;wsum+=w;}
   for(let i=1,j=0;i<size;i++){let bit=size>>1;for(;j&bit;bit>>=1)j^=bit;j^=bit;if(i<j)[re[i],re[j]]=[re[j],re[i]];}
   for(let len=2;len<=size;len*=2){const half=len/2;for(let j=0;j<half;j++){const angle=-2*Math.PI*j/len,c=Math.cos(angle),s=Math.sin(angle);for(let i=j;i<size;i+=len){const k=i+half,tr=c*re[k]-s*im[k],ti=s*re[k]+c*im[k];re[k]=re[i]-tr;im[k]=im[i]-ti;re[i]+=tr;im[i]+=ti;}}}
   const sampleRate=1/dt;
@@ -33,6 +45,6 @@ export function analyze(rows) {
   const spectrum=Array.from({length:size/2+1},(_,i)=>[i*(sampleRate/size),Math.hypot(re[i],im[i])*(i===0||i===size/2?1:2)/wsum]);
   if(spectrum.some(p=>p.some(v=>!Number.isFinite(v)))) throw Error('Spectrum overflow.');
   const peak=spectrum.slice(1).reduce((a,b)=>a[1]>=b[1]?a:b);
-  return {n,sampleRate,mean,rms,min,max,peakToPeak:max-min,dominantFrequency:peak[1]>Math.max(Math.abs(min),Math.abs(max))*1e-12?peak[0]:null,binWidth:sampleRate/size,spectrum};
+  return {n,sampleRate,mean,rms,min,max,peakToPeak:max-min,dominantFrequency:centeredPeak>0&&peak[1]>centeredPeak*1e-12?peak[0]:null,binWidth:sampleRate/size,spectrum};
 }
 export function demo(n=1024, rate=1024){return Array.from({length:n},(_,i)=>[i/rate,2*Math.sin(2*Math.PI*50*i/rate)+.4*Math.sin(2*Math.PI*150*i/rate)]);}

@@ -79,9 +79,30 @@ class BrowserTests(unittest.TestCase):
             self.assertTrue(canvas.evaluate('c => c.width > 0 && c.height > 0 && c.getContext("2d").getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0)'))
 
     def test_mobile_viewport(self):
-        self.page.set_viewport_size({'width': 375, 'height': 812})
-        expect(self.page.locator('#export')).to_be_visible()
-        self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), 375)
+        for width in (320, 375, 768):
+            self.page.set_viewport_size({'width': width, 'height': 812})
+            expect(self.page.locator('#export')).to_be_visible()
+            self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), width)
+
+    def test_maximum_samples(self):
+        self.upload('time,value\n' + '\n'.join(f'{i/1024},{math.sin(2*math.pi*50*i/1024)}' for i in range(65536)))
+        expect(self.metric('Samples')).to_have_text('65536')
+        expect(self.metric('Dominant frequency')).to_have_text('50 Hz')
+        expect(self.page.locator('#export')).to_be_enabled()
+
+    def test_no_external_requests(self):
+        requests = []
+        self.page.on('request', lambda req: requests.append(req.url))
+        self.page.reload()
+        expect(self.metric('Dominant frequency')).to_have_text('50 Hz')
+        self.page.locator('#demo').click()
+        self.assertTrue(all(url.startswith(self.url) for url in requests), requests)
+
+    def test_keyboard_demo_control(self):
+        self.page.locator('#demo').focus()
+        self.page.keyboard.press('Enter')
+        expect(self.metric('Dominant frequency')).to_have_text('50 Hz')
+        expect(self.page.locator('#demo')).to_be_focused()
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

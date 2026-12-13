@@ -14,3 +14,9 @@ test('CSV-to-analysis integration',()=>{const csv='time,value\n'+demo().map(r=>r
 test('reject more than maximum sample count',()=>assert.throws(()=>parseCSV('0,1\n'.repeat(65537)),/Maximum/));
 test('reject signal magnitude overflow',()=>assert.throws(()=>analyze(Array.from({length:8},(_,i)=>[i,Number.MAX_VALUE]))));
 test('maximum sample count',()=>{const m=analyze(demo(65536,1024));assert.equal(m.n,65536);near(m.dominantFrequency,50);assert.ok(m.spectrum.every(p=>p.every(Number.isFinite)));});
+
+test('resolves small AC signal on a large DC offset',()=>{const m=analyze(demo().map(([t,v])=>[t,1e9+v*1e-5]));near(m.dominantFrequency,50);near(m.mean,1e9,.001);});
+test('tiny nonzero signal RMS stays representable',()=>{const m=analyze(demo().map(([t,v])=>[t,v*1e-200]));assert.ok(m.rms>0);near(m.rms/1e-200,Math.sqrt(2.08));near(m.dominantFrequency,50);});
+test('constant large offset has no dominant frequency',()=>{const m=analyze(demo().map(([t])=>[t,1e100]));assert.equal(m.dominantFrequency,null);assert.equal(m.mean,1e100);});
+test('duplicate timestamp rejected',()=>{const x=demo(16);x[3][0]=x[2][0];assert.throws(()=>analyze(x),/uniform/);});
+test('Nyquist bin amplitude is not doubled',()=>{const m=analyze(Array.from({length:1024},(_,i)=>[i/1024,i%2?-2:2]));near(m.dominantFrequency,512);near(m.spectrum[512][1],2,.002);});
