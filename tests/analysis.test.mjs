@@ -1,0 +1,16 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {parseCSV,analyze,demo} from '../analysis.mjs';
+const near=(a,b,t=1e-6)=>assert.ok(Math.abs(a-b)<t,a+' != '+b);
+test('demo frequency and RMS',()=>{const m=analyze(demo());near(m.sampleRate,1024);near(m.dominantFrequency,50);near(m.rms,Math.sqrt(2.08));near(m.mean,0);});
+test('DC-only signal',()=>{const m=analyze(Array.from({length:16},(_,i)=>[i*.01,3]));near(m.rms,3);near(m.mean,3);assert.equal(m.dominantFrequency,null);near(m.peakToPeak,0);});
+test('CSV parsing with header',()=>assert.deepEqual(parseCSV('time,value\r\n0,1\r\n1,2'),[[0,1],[1,2]]));
+test('semicolon CSV',()=>assert.deepEqual(parseCSV('time;value\n0;1\n1;2'),[[0,1],[1,2]]));
+test('bad CSV rejected',()=>{for(const x of ['0,','0,NaN','1,2,3','0,Infinity'])assert.throws(()=>parseCSV(x));});
+test('short input rejected',()=>assert.throws(()=>analyze([[0,1]])));
+test('irregular timestamps rejected',()=>{const x=demo(16);x[4][0]+=.001;assert.throws(()=>analyze(x),/uniform/);});
+test('reversed timestamps rejected',()=>assert.throws(()=>analyze(demo(16).reverse())));
+test('non-power-of-two sample count',()=>{const m=analyze(demo(1000));assert.equal(m.spectrum.length,513);near(m.dominantFrequency,50);});
+test('known amplitude',()=>{const m=analyze(demo());near(m.spectrum[50][1],2,.002);});
+test('CSV-to-analysis integration',()=>{const csv='time,value\n'+demo().map(r=>r.join(',')).join('\n');const m=analyze(parseCSV(csv));near(m.dominantFrequency,50);near(m.rms,Math.sqrt(2.08));});
+test('reject more than maximum sample count',()=>assert.throws(()=>parseCSV('0,1\n'.repeat(65537)),/Maximum/));
+test('reject signal magnitude overflow',()=>assert.throws(()=>analyze(Array.from({length:8},(_,i)=>[i,Number.MAX_VALUE]))));
+test('maximum sample count',()=>{const m=analyze(demo(65536,1024));assert.equal(m.n,65536);near(m.dominantFrequency,50);assert.ok(m.spectrum.every(p=>p.every(Number.isFinite)));});
