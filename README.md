@@ -47,7 +47,7 @@ Provide 8–65,536 samples with timestamps increasing and sample intervals withi
 
 ## Numerical method and performance
 
-The sample rate is estimated from the first and last timestamps. RMS is computed using scaled squares to reduce underflow and overflow; the mean uses compensated summation. The spectrum subtracts the mean, applies a Hann window, pads to the next power of two, and uses an iterative radix-2 FFT. Single-sided amplitudes divide by the window sum, with the DC and Nyquist bins not doubled. The dominant frequency is the strongest non-DC bin, not necessarily the fundamental. Uniform sampling is required; aliasing above the Nyquist frequency cannot be recovered.
+The sample rate is estimated from the first and last timestamps. RMS is computed using scaled squares to reduce underflow and overflow; the mean uses compensated summation. The spectrum subtracts the mean, applies a Hann window, pads to the next power of two, and uses an iterative radix-2 FFT. Single-sided amplitudes divide by the window sum, with the DC and Nyquist bins not doubled. The dominant frequency is the non-DC bin with the largest raw DFT magnitude before one-sided display scaling, not necessarily the fundamental. This avoids incorrectly ranking adjacent window leakage above a Nyquist tone. Uniform sampling is required; aliasing above the Nyquist frequency cannot be recovered.
 
 For N input samples and M FFT points (next power of two), analysis uses O(N + M log M) time and O(N + M) memory. Dense charts retain per-pixel minimum and maximum values for display; calculations always use the complete signal. Device pixel ratio is capped at 3 and resize redraws are coalesced. These are design bounds, not measured latency claims.
 

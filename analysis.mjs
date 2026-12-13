@@ -44,7 +44,11 @@ export function analyze(rows) {
   if(!Number.isFinite(sampleRate)) throw Error('Invalid sample rate.');
   const spectrum=Array.from({length:size/2+1},(_,i)=>[i*(sampleRate/size),Math.hypot(re[i],im[i])*(i===0||i===size/2?1:2)/wsum]);
   if(spectrum.some(p=>p.some(v=>!Number.isFinite(v)))) throw Error('Spectrum overflow.');
-  const peak=spectrum.slice(1).reduce((a,b)=>a[1]>=b[1]?a:b);
+  // Rank by raw DFT magnitude: one-sided display scaling would otherwise
+  // over-rank the adjacent Hann leakage bin for a Nyquist-frequency tone.
+  let peakIndex=1,peakMagnitude=0;
+  for(let i=1;i<=size/2;i++){const magnitude=Math.hypot(re[i],im[i]);if(magnitude>peakMagnitude){peakMagnitude=magnitude;peakIndex=i;}}
+  const peak=spectrum[peakIndex];
   return {n,sampleRate,mean,rms,min,max,peakToPeak:max-min,dominantFrequency:centeredPeak>0&&peak[1]>centeredPeak*1e-12?peak[0]:null,binWidth:sampleRate/size,spectrum};
 }
 export function demo(n=1024, rate=1024){return Array.from({length:n},(_,i)=>[i/rate,2*Math.sin(2*Math.PI*50*i/rate)+.4*Math.sin(2*Math.PI*150*i/rate)]);}
